@@ -1,20 +1,57 @@
 # HeightMap
-Quick mockup of heightmap selector:
-Demo: https://intellectualsites.github.io/HeightMap/
 
-### How to setup
-- Download or clone this repository (if you don't know, look up how to do it)
-- Download and install FAWE (if not done yet)
-- Go to `plugin/FastAsyncWorldEdit` in your file system, add `web` directory and inside that the `heightmap` directory
-- Add the `config.js` from the repository into this directory
-- Add the directory `heightmap` into the directory `plugin/FastAsyncWorldEdit`
-- Add the heightmap pictures from the repository
-- Run the command `//heightmapinterface` in game
-- Edit the `config.js` (if needed)
+Over 100 heightmaps for the terrain brushes in [FastAsyncWorldEdit](https://github.com/IntellectualSites/FastAsyncWorldEdit) (FAWE), and a web page to browse them and build the brush command.
 
-### How to use
-- You can go to the demo page above, click on a heightmap picture and copy the output to paste in your minecraft
-- Have fun trying different brush sizes
+**[Open the heightmap browser](https://intellectualsites.github.io/HeightMap/)** · **[Download everything (ZIP)](https://github.com/IntellectualSites/HeightMap/archive/refs/heads/main.zip)**
 
-![image](https://i.imgur.com/WKwuBlO.jpg)
+![The heightmap browser](docs/screenshot.png)
 
+## Installation
+
+The brushes read images from your server, so install the heightmaps there first.
+
+1. Install FAWE and start the server once.
+2. Download the ZIP above and extract it.
+3. Copy the contents of `images/`, except the `_min` folder (those are thumbnails), into `plugins/FastAsyncWorldEdit/heightmap/`. Create the folder if it is missing.
+
+You can also download single images from the web page and put them in the same folder.
+
+## Usage
+
+1. Open the [heightmap browser](https://intellectualsites.github.io/HeightMap/) and click a heightmap. The command is copied to your clipboard.
+2. Adjust the brush settings if you like, then press **Copy** again.
+3. Paste the command in game while holding the item you want to use as the brush.
+
+| Brush | Command |
+| --- | --- |
+| Raise or lower terrain | `//brush height <radius> <yscale> <image> [rotation]` |
+| Flatten with steep edges | `//brush cliff <radius> <image> [rotation] [yscale]` |
+| Level towards the clicked point | `//brush flatten <radius> <image> [rotation] [yscale]` |
+
+For example: `//brush height 20 1 "file://mountain 1.png"`
+
+Add `-r` for random rotation, `-l` to work on snow layers and `-s` to disable smoothing. A negative `yscale` lowers terrain with the height brush. All three need the `worldedit.brush.height` permission.
+
+## A browser for your own heightmaps
+
+FAWE can generate the image list for whatever is in your server's `heightmap` folder:
+
+1. Run `//heightmapinterface` (needs `fawe.admin`). It writes `config.js` and `images/` to `plugins/FastAsyncWorldEdit/web/heightmap/`.
+2. Copy `index.html`, `index.js` and `style.css` from this repository into that folder. Keep the generated `config.js`.
+3. Open `index.html`, or host the folder on any web server.
+
+The terrain preview only works when the page is hosted. Opened straight from disk, it shows the flat heightmap instead.
+
+## Contributing heightmaps
+
+1. Add a square greyscale PNG to `images/`.
+2. Run `python3 scripts/build.py` to create its thumbnail and update `config.js`. This needs [Pillow](https://pypi.org/project/pillow/).
+3. Commit the image, the thumbnail and `config.js`.
+
+Please don't rename existing images, because saved brush commands refer to them by file name.
+
+To preview the site locally, run `python3 -m http.server` and open <http://localhost:8000>.
+
+## License
+
+[GPL-3.0](LICENSE)
