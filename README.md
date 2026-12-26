@@ -4,7 +4,10 @@ Over 100 heightmaps for the terrain brushes in [FastAsyncWorldEdit](https://gith
 
 **[Open the heightmap browser](https://intellectualsites.github.io/HeightMap/)** · **[Download all heightmaps (ZIP)](https://github.com/IntellectualSites/HeightMap/releases/latest/download/heightmaps.zip)**
 
-![The heightmap browser](docs/screenshot.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/images/browser-dark.png">
+  <img src=".github/images/browser-light.png" alt="The heightmap browser, with a terrain preview and brush settings next to a grid of heightmaps">
+</picture>
 
 ## Installation
 
