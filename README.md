@@ -2,7 +2,7 @@
 
 Over 100 heightmaps for the terrain brushes in [FastAsyncWorldEdit](https://github.com/IntellectualSites/FastAsyncWorldEdit) (FAWE), and a web page to browse them and build the brush command.
 
-**[Open the heightmap browser](https://intellectualsites.github.io/HeightMap/)** · **[Download everything (ZIP)](https://github.com/IntellectualSites/HeightMap/archive/refs/heads/main.zip)**
+**[Open the heightmap browser](https://intellectualsites.github.io/HeightMap/)** · **[Download all heightmaps (ZIP)](https://github.com/IntellectualSites/HeightMap/releases/latest/download/heightmaps.zip)**
 
 ![The heightmap browser](docs/screenshot.png)
 
@@ -11,8 +11,8 @@ Over 100 heightmaps for the terrain brushes in [FastAsyncWorldEdit](https://gith
 The brushes read images from your server, so install the heightmaps there first.
 
 1. Install FAWE and start the server once.
-2. Download the ZIP above and extract it.
-3. Copy the contents of `images/`, except the `_min` folder (those are thumbnails), into `plugins/FastAsyncWorldEdit/heightmap/`. Create the folder if it is missing.
+2. Download [heightmaps.zip](https://github.com/IntellectualSites/HeightMap/releases/latest/download/heightmaps.zip).
+3. Extract it into `plugins/FastAsyncWorldEdit/heightmap/`. Create the folder if it is missing.
 
 You can also download single images from the web page and put them in the same folder.
 
@@ -22,15 +22,20 @@ You can also download single images from the web page and put them in the same f
 2. Adjust the brush settings if you like, then press **Copy** again.
 3. Paste the command in game while holding the item you want to use as the brush.
 
+To share a heightmap, press **Copy link**. The link opens the page with that heightmap selected.
+
+The terrain preview follows the brush settings, but it is an approximation: the result in game also depends on the ground you use it on.
+
 | Brush | Command |
 | --- | --- |
 | Raise or lower terrain | `//brush height <radius> <yscale> <image> [rotation]` |
-| Flatten with steep edges | `//brush cliff <radius> <image> [rotation] [yscale]` |
 | Level towards the clicked point | `//brush flatten <radius> <image> [rotation] [yscale]` |
+
+`//brush cliff` takes the same arguments as `flatten` and does the same thing when given a heightmap.
 
 For example: `//brush height 20 1 "file://mountain 1.png"`
 
-Add `-r` for random rotation, `-l` to work on snow layers and `-s` to disable smoothing. A negative `yscale` lowers terrain with the height brush. All three need the `worldedit.brush.height` permission.
+Add `-r` for random rotation, `-l` to work on snow layers and `-s` to disable smoothing. A negative `yscale` lowers terrain with the height brush. All of these need the `worldedit.brush.height` permission.
 
 ## A browser for your own heightmaps
 
@@ -46,7 +51,7 @@ The terrain preview only works when the page is hosted. Opened straight from dis
 
 1. Add a square greyscale PNG to `images/`.
 2. Run `python3 scripts/build.py` to create its thumbnail and update `config.js`. This needs [Pillow](https://pypi.org/project/pillow/).
-3. Commit the image, the thumbnail and `config.js`.
+3. Commit the image, the thumbnail and `config.js`. `heightmaps.zip` is rebuilt when the change reaches `main`.
 
 Please don't rename existing images, because saved brush commands refer to them by file name.
 

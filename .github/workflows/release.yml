@@ -1,0 +1,32 @@
+name: Publish heightmaps.zip
+
+# Keeps one rolling release whose ZIP extracts straight into FAWE's heightmap folder
+on:
+  push:
+    branches: [main]
+    paths: ["images/**", ".github/workflows/release.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build ZIP without thumbnails
+        run: cd images && zip -qr ../heightmaps.zip . -x '_min/*'
+      - name: Publish
+        run: |
+          if ! gh release view heightmaps > /dev/null 2>&1; then
+            gh release create heightmaps --target "$GITHUB_SHA" --latest --title "Heightmaps" \
+              --notes "Extract heightmaps.zip into plugins/FastAsyncWorldEdit/heightmap/. Updated automatically when images change."
+          fi
+          gh release upload heightmaps heightmaps.zip --clobber

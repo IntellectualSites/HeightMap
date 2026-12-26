@@ -18,7 +18,7 @@
     <nav aria-label="Links">
         <a href="https://github.com/IntellectualSites/HeightMap#installation">Setup guide</a>
         <a href="https://github.com/IntellectualSites/HeightMap">GitHub</a>
-        <a class="button" id="download-all" href="https://github.com/IntellectualSites/HeightMap/archive/refs/heads/main.zip" hidden>Download all (ZIP)</a>
+        <a class="button" id="download-all" href="https://github.com/IntellectualSites/HeightMap/releases/latest/download/heightmaps.zip" hidden>Download all (ZIP)</a>
     </nav>
 </header>
 
@@ -33,6 +33,8 @@
                 <span id="name"></span>
                 <button type="button" id="view-toggle" hidden>Show heightmap</button>
                 <a id="download" download hidden>Download PNG</a>
+                <button type="button" id="copy-link">Copy link</button>
+                <small id="note" hidden></small>
             </figcaption>
         </figure>
 
@@ -40,7 +42,7 @@
             <label class="wide">Brush
                 <select id="type">
                     <option value="height">Height: raise or lower terrain</option>
-                    <option value="cliff">Cliff: flatten with steep edges</option>
+                    <option value="cliff">Cliff: same as Flatten when using a heightmap</option>
                     <option value="flatten">Flatten: level towards the clicked point</option>
                     <option value="custom">Custom command</option>
                 </select>

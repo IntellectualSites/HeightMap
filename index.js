@@ -101,31 +101,121 @@
         }
     }
 
-    let copyTimer;
-    async function copy() {
-        const ok = await writeClipboard($("command").textContent);
-        $("copy").textContent = ok ? "Copied" : "Copy failed";
-        clearTimeout(copyTimer);
-        copyTimer = setTimeout(() => { $("copy").textContent = "Copy"; }, 1600);
+    const timers = {};
+    async function copyWith(id, text, idle) {
+        const ok = await writeClipboard(text);
+        $(id).textContent = ok ? "Copied" : "Copy failed";
+        clearTimeout(timers[id]);
+        timers[id] = setTimeout(() => { $(id).textContent = idle; }, 1600);
     }
+    const copy = () => copyWith("copy", $("command").textContent, "Copy");
+
+    // --- Links ---------------------------------------------------------------
+
+    // #volcano.png in the address selects that heightmap
+    function linkedImage() {
+        try {
+            const path = decodeURIComponent(location.hash.slice(1));
+            return images.includes(path) ? path : null;
+        } catch {
+            return null; // malformed address
+        }
+    }
+    const linkTo = path => location.href.split("#")[0] + "#" + encodePath(path);
 
     // --- Preview -------------------------------------------------------------
 
-    // Draws the heightmap as block columns, back to front. Throws when the
-    // browser won't let us read the pixels, as with pages opened from disk.
-    function drawTerrain(image) {
-        const n = 80, levels = 42, w = 4, h = 2, block = 4, base = 10;
+    const MAX_CELLS = 101, MAX_YSCALE = 4;
+
+    function previewSettings() {
+        const type = $("type").value;
+        if (type === "custom") return { type: "height", radius: 40, yscale: 1, rotation: 0, smooth: true };
+        const number = (id, fallback) => $(id).value === "" ? fallback : Number($(id).value);
+        return {
+            type,
+            radius: Math.max(1, Math.floor(number("radius", 5))),
+            yscale: number("yscale", 1),
+            rotation: Number($("rotation").value) / 90,
+            smooth: !$("rough").checked,
+        };
+    }
+
+    // Approximates FAWE's HeightMap.generateHeightData. Returns block heights
+    // relative to the clicked point, one cell per block up to MAX_CELLS.
+    // Throws when the browser won't let us read the pixels, as with pages
+    // opened from disk.
+    function brushHeights(image, { type, radius, yscale, rotation, smooth }) {
+        const diameter = 2 * radius + 1;
+        const n = Math.min(diameter, MAX_CELLS);
+        const size = (n - 1) / 2;
         const sample = document.createElement("canvas");
         sample.width = sample.height = n;
         const reader = sample.getContext("2d", { willReadFrequently: true });
         reader.fillRect(0, 0, n, n);
+        reader.imageSmoothingEnabled = n < diameter;
         reader.drawImage(image, 0, 0, n, n);
         const pixels = reader.getImageData(0, 0, n, n).data;
-        const height = (x, y) => x < n && y < n ? Math.round(pixels[(y * n + x) * 4] / 255 * levels) : -base / block;
+        const brightness = (x, y) => {
+            const i = (y * n + x) * 4;
+            return (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3 / 256;
+        };
+        // FAWE's 90 and 270 swap the axes, so they mirror the image as well
+        const m = n - 1;
+        const rotated = [
+            (x, y) => brightness(x, y),
+            (x, y) => brightness(y, x),
+            (x, y) => brightness(m - x, m - y),
+            (x, y) => brightness(m - y, m - x),
+        ][rotation];
+
+        // Flattening does nothing on level ground, so show it on a rough slope
+        const ground = (x, y) => {
+            const u = x / m - 0.5, v = y / m - 0.5;
+            return size * (0.12 * Math.sin(u * 17 + 1) * Math.cos(v * 13) - 0.5 * u - 0.3 * v);
+        };
+        const target = ground(size, size);
+        const scale = Math.max(-MAX_YSCALE, Math.min(MAX_YSCALE, yscale));
+
+        let heights = new Float64Array(n * n);
+        for (let y = 0; y < n; y++) {
+            for (let x = 0; x < n; x++) {
+                const value = rotated(x, y);
+                heights[y * n + x] = type === "height"
+                    ? value * size * scale
+                    : ground(x, y) + (target - ground(x, y)) * Math.min(1, value ** scale);
+            }
+        }
+        if (smooth && n === diameter) heights = blur(heights, n);
+        return { n, heights: heights.map(Math.round) };
+    }
+
+    // The 5x5 Gaussian that FAWE applies unless -s is given
+    function blur(source, n) {
+        const kernel = [-2, -1, 0, 1, 2].map(d => Math.exp(-d * d / 2));
+        const total = kernel.reduce((a, b) => a + b);
+        const clamp = i => Math.max(0, Math.min(n - 1, i));
+        const pass = (input, index) => input.map((_, i) => {
+            const x = i % n, y = (i - x) / n;
+            return kernel.reduce((sum, weight, k) => sum + weight * input[index(x, y, k - 2)], 0) / total;
+        });
+        return pass(pass(source, (x, y, d) => y * n + clamp(x + d)), (x, y, d) => clamp(y + d) * n + x);
+    }
+
+    // Draws block columns, back to front
+    function drawTerrain({ n, heights }, type) {
+        const h = Math.ceil(160 / n), w = 2 * h, block = Math.round(w * 1.22);
+        const size = (n - 1) / 2;
+        let highest = Math.ceil(size), lowest = 0;
+        for (const z of heights) {
+            highest = Math.max(highest, z);
+            lowest = Math.min(lowest, z);
+        }
+        const floor = lowest - Math.ceil(n / 40);
+        const height = (x, y) => x < n && y < n ? heights[y * n + x] : floor;
 
         const canvas = $("terrain");
         canvas.width = n * w * 2;
-        canvas.height = n * h * 2 + levels * block + base;
+        canvas.height = n * h * 2 + (highest - floor) * block;
         const ctx = canvas.getContext("2d");
         const quad = (color, ...p) => {
             ctx.fillStyle = color;
@@ -140,11 +230,12 @@
                 const z = height(x, y);
                 const right = height(x + 1, y), left = height(x, y + 1);
                 const steep = x < n - 1 && y < n - 1 ? Math.max(Math.abs(z - right), Math.abs(z - left)) : 0;
-                const color = z > levels * 0.8 ? snow : z > levels * 0.55 || steep > 2 ? stone : grass;
+                const altitude = type === "height" ? z / size : 0;
+                const color = altitude > 0.8 ? snow : altitude > 0.55 || steep > 2 ? stone : grass;
                 const grain = 0.94 + ((x * 73 + y * 151) % 13) / 100;
                 const shade = f => `rgb(${color.map(c => Math.min(255, c * f * grain) | 0)})`;
                 const cx = canvas.width / 2 + (x - y) * w;
-                const top = levels * block + (x + y) * h - z * block;
+                const top = (x + y) * h + (highest - z) * block;
                 if (left < z) {
                     const drop = (z - left) * block;
                     quad(shade(0.76), cx - w, top + h, cx, top + 2 * h, cx, top + 2 * h + drop, cx - w, top + h + drop);
@@ -158,16 +249,31 @@
         }
     }
 
+    function previewNote({ type, radius, yscale }) {
+        if ($("type").value === "custom") return "Approximate shape. Custom command settings are not previewed.";
+        const width = 2 * radius + 1;
+        const notes = [type === "height"
+            ? `Approximate result, ${width} blocks wide.`
+            : `Approximate result on a sample slope, ${width} blocks wide.`];
+        if (Math.abs(yscale) > MAX_YSCALE) notes.push(`Y scale is drawn as ${Math.sign(yscale) * MAX_YSCALE}.`);
+        if ($("random").checked) notes.push("Each use turns it randomly.");
+        return notes.join(" ");
+    }
+
     function updatePreview() {
+        if (!$("flat").complete || !$("flat").naturalWidth) return;
+        const settings = previewSettings();
         let terrain = false;
         try {
-            drawTerrain($("flat"));
+            drawTerrain(brushHeights($("flat"), settings), settings.type);
             terrain = true;
         } catch { /* fall back to the flat image */ }
         $("view-toggle").hidden = !terrain;
         $("view-toggle").textContent = showFlat ? "Show terrain" : "Show heightmap";
         $("terrain").hidden = !terrain || showFlat;
         $("flat").hidden = terrain && !showFlat;
+        $("note").hidden = !terrain || showFlat;
+        $("note").textContent = previewNote(settings);
     }
 
     // --- Library -------------------------------------------------------------
@@ -264,6 +370,7 @@
 
     $("brush").addEventListener("input", () => {
         updateCommand();
+        updatePreview();
         try {
             localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(
                 fields.map(id => [id, $(id).type === "checkbox" ? $(id).checked : $(id).value]))));
@@ -271,6 +378,9 @@
     });
     $("brush").addEventListener("submit", event => { event.preventDefault(); copy(); });
     $("copy").addEventListener("click", copy);
+    $("copy-link").addEventListener("click", () => copyWith("copy-link", linkTo(selected), "Copy link"));
+    $("copy-link").hidden = location.protocol === "file:";
+    window.addEventListener("hashchange", () => { if (linkedImage()) select(linkedImage()); });
     $("flat").addEventListener("load", updatePreview);
     $("view-toggle").addEventListener("click", () => { showFlat = !showFlat; updatePreview(); });
     $("search").addEventListener("input", filter);
@@ -281,7 +391,10 @@
     $("reset").addEventListener("click", () => { $("search").value = ""; activeFamily = ""; filter(); });
     $("grid").addEventListener("click", event => {
         const button = event.target.closest("button");
-        if (button) { select(button.dataset.path); copy(); }
+        if (!button) return;
+        select(button.dataset.path);
+        try { history.replaceState(null, "", linkTo(selected)); } catch { /* not allowed from disk */ }
+        copy();
     });
 
     $("download").hidden = $("download-all").hidden = !config.downloads;
@@ -290,7 +403,7 @@
     renderGrid();
     filter();
     updateCommand();
-    const first = items.find(item => item.path === config.featured) || items[0];
-    if (first) select(first.path);
+    const first = linkedImage() || (items.find(item => item.path === config.featured) || items[0])?.path;
+    if (first) select(first);
     else $("panel").hidden = true;
 }
